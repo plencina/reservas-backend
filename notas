@@ -1,0 +1,7 @@
+investigar que es logger de hono/logger en index
+cors usa origin: ENV_FRONTENDURL, esta variable de entorno es necesario definir en index
+port: env.PORT (seguro es automático) en index
+alguna ruta puede incluir cookies por la estructura antigua
+
+
+volver para atras el ultimo tema de git q subio node_modules
