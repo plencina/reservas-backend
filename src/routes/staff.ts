@@ -3,8 +3,9 @@ import bcrypt from 'bcryptjs';
 import { connectDB } from '../db';
 import { Staff, Appointment } from '../models';
 import { authMiddleware } from '../auth';
-import { calculateEndTime, getDayName, hasOverlap } from '../utils';
+import { calculateEndTime, getDayName, hasOverlap, sortAppointments, getTimestampFromAppointment } from '../utils';
 import { decryptAppointment } from '../encryption';
+import { type Appointment as InterfaceAppointment } from '../types'
 
 const staff = new Hono();
 
@@ -236,17 +237,31 @@ staff.get('/appointments', async (c) => {
         await connectDB();
         const requestNumber = Number(c.req.query('requestNumber') || 0);
 
-        const documents = await Appointment.find()
-            .sort({ createdAt: -1 })
-            .skip(requestNumber * 10)
-            .limit(10)
-            .lean();
+        const getDocuments = async () => {
+            let updated = false
+            const documents: InterfaceAppointment[] = await Appointment.find()
+                .sort({ createdAt: -1 })
+                .skip(requestNumber * 10)
+                .limit(10)
+                .lean();
+            for (let document of documents) {
+                if (getTimestampFromAppointment(document) <= Date.now()) {
+                    updated = true
+                    await Appointment.findByIdAndUpdate(document._id, { status: 'expired' })
+                }
+            }
+            if (updated) getDocuments()
+            return documents
+        }
+
+        const documents = await getDocuments()
+        const inOrder = sortAppointments(documents)
 
         if (documents.length < 1) {
             return c.json({ error: 'No hay más documentos' }, 404);
         }
 
-        const readable = documents.map(decryptAppointment);
+        const readable = inOrder.map(decryptAppointment);
         return c.json(readable);
     } catch (error) {
         console.error(error);

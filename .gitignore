@@ -1,0 +1,10 @@
+# Dependencias
+node_modules/
+
+# Archivos de entorno local
+.env
+.env.local
+
+# Salida de compilación
+dist/
+.build/
