@@ -250,8 +250,11 @@ staff.get('/appointments', async (c) => {
                     await Appointment.findByIdAndUpdate(document._id, { status: 'expired' })
                 }
             }
-            if (updated) getDocuments()
-            return documents
+            if (updated) {
+                return getDocuments()
+            } else {
+                return documents
+            }
         }
 
         const documents = await getDocuments()
