@@ -3,9 +3,12 @@ import bcrypt from 'bcryptjs';
 import { connectDB } from '../db';
 import { Staff, Appointment } from '../models';
 import { authMiddleware } from '../auth';
-import { calculateEndTime, getDayName, hasOverlap, sortAppointments, getTimestampFromAppointment } from '../utils';
 import { decryptAppointment } from '../encryption';
-import { type Appointment as InterfaceAppointment } from '../types'
+import { type Appointment as InterfaceAppointment, Schedule } from '../types'
+import {
+    calculateEndTime, hasOverlap,
+    sortAppointments, getTimestampFromAppointment, getStaffAvailableSlots
+} from '../utils';
 
 const staff = new Hono();
 
@@ -23,17 +26,18 @@ staff.get('/availability', async (c) => {
         const duration = parseInt(durationStr);
 
         const [employees, existingAppointments] = await Promise.all([
-            Staff.find({ role: 'empleado' }).populate('servicesProvided').lean(),
-            Appointment.find({ date, status: { $ne: 'canceled' } }).lean(),
+            Staff.find().populate('servicesProvided').lean(),
+            Appointment.find({ date, status: { $nin: ['canceled', 'expired'] } }).lean(),
         ]);
 
         const availableStaff = [];
 
         for (const s of employees) {
-            const canDoService = s.servicesProvided?.some((svc: any) => svc._id.toString() === serviceId);
+            const canDoService = s.servicesProvided?.some((svc: Schedule) => svc._id.toString() === serviceId);
             if (!canDoService) continue;
 
             const theoreticalSlots = getStaffAvailableSlots(s, date, duration);
+
             if (theoreticalSlots.length === 0) continue;
 
             const staffAppointments = existingAppointments.filter(
@@ -41,9 +45,9 @@ staff.get('/availability', async (c) => {
             );
 
             const realSlots = theoreticalSlots.filter((slot) => {
-                const slotEnd = calculateEndTime(slot, duration);
+                const slotEnd = calculateEndTime(slot, duration || 45);
                 return !staffAppointments.some((app) => {
-                    const appEnd = app.endTime || calculateEndTime(app.startTime, 45);
+                    const appEnd = app.endTime || calculateEndTime(app.startTime, duration);
                     return hasOverlap(slot, slotEnd, app.startTime, appEnd);
                 });
             });
@@ -65,32 +69,7 @@ staff.get('/availability', async (c) => {
     }
 });
 
-// Helpers (los mismos que tenías)
-function getStaffAvailableSlots(staff: any, date: string, duration: number): string[] {
-    const dayName = getDayName(date);
-    const daySchedule = staff.defaultSchedule?.get?.(dayName) || staff.defaultSchedule?.[dayName];
-    if (!daySchedule) return [];
 
-    const slots: string[] = [];
-    if (daySchedule.startMorning && daySchedule.endMorning) {
-        slots.push(...generateSlotsInRange(daySchedule.startMorning, daySchedule.endMorning, duration));
-    }
-    if (daySchedule.startAfternoon && daySchedule.endAfternoon) {
-        slots.push(...generateSlotsInRange(daySchedule.startAfternoon, daySchedule.endAfternoon, duration));
-    }
-    return slots;
-}
-
-function generateSlotsInRange(start: string, end: string, duration: number): string[] {
-    const slots: string[] = [];
-    let current = start;
-    while (current < end) {
-        const slotEnd = calculateEndTime(current, duration);
-        if (slotEnd <= end) slots.push(current);
-        current = slotEnd;
-    }
-    return slots;
-}
 
 // ========== Rutas protegidas ==========
 staff.use('*', authMiddleware);
@@ -233,31 +212,33 @@ staff.put('/:id/schedule', async (c) => {
 
 // GET /api/staff/appointments  (lista paginada para el panel)
 staff.get('/appointments', async (c) => {
+    const now = Date.now()
     try {
         await connectDB();
         const requestNumber = Number(c.req.query('requestNumber') || 0);
 
-        const getDocuments = async () => {
-            let updated = false
-            const documents: InterfaceAppointment[] = await Appointment.find()
-                .sort({ createdAt: -1 })
-                .skip(requestNumber * 10)
-                .limit(10)
-                .lean();
-            for (let document of documents) {
-                if (getTimestampFromAppointment(document) <= Date.now()) {
-                    updated = true
-                    await Appointment.findByIdAndUpdate(document._id, { status: 'expired' })
-                }
-            }
-            if (updated) {
-                return getDocuments()
-            } else {
-                return documents
+        const documents: InterfaceAppointment[] = await Appointment.find()
+            .sort({ createdAt: -1 })
+            .skip(requestNumber * 10)
+            .limit(10)
+            .lean();
+
+        const expiredIds = []
+        for (let document of documents) {
+            const isExpired = getTimestampFromAppointment(document) < now
+            if (isExpired && document.status != 'canceled' && document.status != 'expired') {
+                document.status = 'expired'
+                expiredIds.push(document._id?.toString())
             }
         }
 
-        const documents = await getDocuments()
+        if (expiredIds.length > 0) {
+            await Appointment.updateMany(
+                { _id: { $in: expiredIds } },
+                { $set: { status: 'expired' } }
+            )
+        }
+
         const inOrder = sortAppointments(documents)
 
         if (documents.length < 1) {

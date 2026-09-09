@@ -33,7 +33,7 @@ app.route('/api/staff', staffRoutes);
 async function start() {
     await connectDB();
     serve({ fetch: app.fetch, port: env.PORT }, () => {
-        console.log(`🚀 API corriendo en http://localhost:${env.PORT}`);
+        console.log(`# online: http://localhost:${env.PORT}`);
     });
 }
 

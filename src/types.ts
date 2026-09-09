@@ -57,3 +57,11 @@ export interface BookingState {
     reset: () => void;
 
 }
+
+export interface Schedule {
+    _id: string;
+    startMorning: string;
+    endMorning: string;
+    startAfternoon: string;
+    endAfternoon: string;
+}

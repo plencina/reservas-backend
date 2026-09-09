@@ -29,7 +29,6 @@ services.post('/', authMiddleware, async (c) => {
         await connectDB();
         const data = await c.req.json();
         const validatedData = ServiceSchema.parse(data);
-
         const newService = await Service.create(validatedData);
         return c.json(newService, 201);
     } catch (error: any) {

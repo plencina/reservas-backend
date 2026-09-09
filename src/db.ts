@@ -9,7 +9,7 @@ export async function connectDB() {
     try {
         await mongoose.connect(env.MONGODB_URI);
         isConnected = true;
-        console.log('✅ Conectado a MongoDB');
+        console.log('# conectado a mongodb');
     } catch (error) {
         console.error('❌ Error conectando a MongoDB:', error);
         throw error;
