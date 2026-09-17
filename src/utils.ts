@@ -9,15 +9,8 @@ export function calculateEndTime(startTime: string, duration: number): string {
     return format(date, 'HH:mm');
 }
 
-export function getDayName(dateStr: string): string {
-    const [_, __, dd] = dateStr.split('-').map(Number)
-    const date = new Date(2025, 1, 1);
-    date.setDate(dd)
-    const days = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-    return days[date.getDay() - 1];
-}
-
 export function hasOverlap(start1: string, end1: string, start2: string, end2: string): boolean {
+    console.log(start1, end1, start2, end2)
     return start1 < end2 && end1 > start2;
 }
 
@@ -34,8 +27,8 @@ export const getTimestampFromAppointment = (element: any): number => {
 
 // Helpers (los mismos que tenías)
 export function getStaffAvailableSlots(staff: Staff, date: string, duration: number): string[] {
-    const dayName = getDayName(date);
-    const daySchedule = staff.defaultSchedule?.get?.(dayName) || staff.defaultSchedule?.[dayName];
+    const dayName = formatDisplay(date, 'long').split(',')[0].toLowerCase()
+    const daySchedule = staff.defaultSchedule?.get?.(dayName) || staff.defaultSchedule![dayName];
     if (!daySchedule) return [];
 
     const slots: string[] = [];
@@ -58,3 +51,12 @@ export function generateSlotsInRange(start: string, end: string, duration: numbe
     }
     return slots;
 }
+
+export const formatDisplay = (dateStr: string, type: 'short' | 'long' = 'short') => {
+    const date = new Date(dateStr + 'T12:00:00');
+    return date.toLocaleDateString('en', {
+        weekday: type,
+        day: 'numeric',
+        month: type,
+    });
+};

@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import bcrypt from 'bcryptjs';
 import { connectDB } from '../db';
-import { Staff, Appointment } from '../models';
+import { Staff, Appointment, Config, Error } from '../models';
 import { authMiddleware } from '../auth';
 import { decryptAppointment } from '../encryption';
 import { type Appointment as InterfaceAppointment, Schedule } from '../types'
@@ -37,7 +37,6 @@ staff.get('/availability', async (c) => {
             if (!canDoService) continue;
 
             const theoreticalSlots = getStaffAvailableSlots(s, date, duration);
-
             if (theoreticalSlots.length === 0) continue;
 
             const staffAppointments = existingAppointments.filter(
@@ -73,6 +72,24 @@ staff.get('/availability', async (c) => {
 
 // ========== Rutas protegidas ==========
 staff.use('*', authMiddleware);
+
+staff.post('/config', async (c) => {
+    try {
+        await connectDB()
+        const { systemStatus, timezone, defaultSchedule } = await c.req.json()
+        if (!systemStatus || !timezone || !defaultSchedule) {
+            return c.json({ error: 'Error validando los datos' }, 400)
+        }
+        console.log(systemStatus, timezone, defaultSchedule)
+
+        const count = await Config.countDocuments()
+        return c.json({ success: true, count })
+
+    } catch (e) {
+        return c.json({ error: 'error' }, 500)
+    }
+})
+
 
 // GET /api/staff
 staff.get('/', async (c) => {

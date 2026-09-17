@@ -15,7 +15,7 @@ appointments.post('/', async (c) => {
         const rawData = await c.req.json();
         const validatedData = AppointmentSchema.parse(rawData);
 
-        const { serviceId, staffId, date, startTime, serviceDuration = 45 } = validatedData;
+        const { serviceId, staffId, date, startTime, serviceDuration } = validatedData;
 
         if (!staffId || !serviceId) {
             return c.json({ success: false, message: 'Debe seleccionar barbero y servicio' }, 400);
@@ -94,6 +94,7 @@ appointments.patch('/:id', async (c) => {
         if (!appointment) return c.json({ error: 'Turno no encontrado' }, 404);
 
         let by = { name: 'Cliente', role: 'cliente', moment: new Date() };
+        let isStaff = false;
 
         // Intentamos ver si hay token de staff
         const authHeader = c.req.header('Authorization');
@@ -103,12 +104,13 @@ appointments.patch('/:id', async (c) => {
             const staff = await verifyToken(token);
             if (staff) {
                 by = { name: staff.name, role: staff.role, moment: new Date() };
+                isStaff = true
             }
         }
 
         const updated = await Appointment.findByIdAndUpdate(
             id,
-            { status, by },
+            { status: isStaff ? status : 'canceled', by },
             { new: true }
         );
 

@@ -60,6 +60,31 @@ const AppointmentSchema = new mongoose.Schema(
     { timestamps: true }
 );
 
+const ConfigSchema = new mongoose.Schema(
+    {
+        // Configuración general del sistema
+        systemStatus: { type: String, enum: ['active', 'maintenance'], default: 'active' },
+        timezone: { type: String, default: 'America/Argentina/Buenos_Aires' },
+        // Horarios y reglas de turnos
+        defaultSchedule: {
+            workingDays: { type: [Number], default: [1, 2, 3, 4, 5] }, // 1: Lunes, 5: Viernes
+            startMorning: { type: String, default: "08:00" },
+            endMorning: { type: String, default: "13:00" },
+            startAfternoon: { type: String, default: "17:00" },
+            endAfternoon: { type: String, default: "21:00" },
+        }
+    },
+    { timestamps: true }
+);
+
+// Logs de errores 
+const errorSchema = new mongoose.Schema({
+    route: String,
+    method: String,
+    message: String,
+    timestamp: { type: Date, default: Date.now },
+}, { timestamps: true })
+
 // Índices
 AppointmentSchema.index({ staffId: 1, date: 1, status: 1 });
 AppointmentSchema.index({ date: 1 });
@@ -70,3 +95,5 @@ export const Service = mongoose.models.Service || mongoose.model('Service', Serv
 export const Staff = mongoose.models.Staff || mongoose.model('Staff', StaffSchema);
 export const Appointment =
     mongoose.models.Appointment || mongoose.model('Appointment', AppointmentSchema);
+export const Config = mongoose.models.Config || mongoose.model('Config', ConfigSchema);
+export const Error = mongoose.models.Error || mongoose.model('Error', errorSchema);
