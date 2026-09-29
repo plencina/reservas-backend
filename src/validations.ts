@@ -19,5 +19,27 @@ export const AppointmentSchema = z.object({
     serviceDuration: z.number().optional().default(45),
 });
 
+export const systemConfigSchema = z.object({
+    // Configuración general del sistema
+    systemStatus: z.enum(['active', 'maintenance']).default('active'),
+    timezone: z.string().default('America/Argentina/Buenos_Aires'),
+
+    // Horarios y reglas de turnos
+    defaultSchedule: z.object({
+        workingDays: z.array(z.number()).default([1, 2, 3, 4, 5]),
+        startMorning: z.string().default("08:00"),
+        endMorning: z.string().default("13:00"),
+        startAfternoon: z.string().default("17:00"),
+        endAfternoon: z.string().default("21:00"),
+    }).default({
+        workingDays: [1, 2, 3, 4, 5],
+        startMorning: "08:00",
+        endMorning: "13:00",
+        startAfternoon: "17:00",
+        endAfternoon: "21:00"
+    })
+});
+
 export type ServiceInput = z.infer<typeof ServiceSchema>;
 export type AppointmentInput = z.infer<typeof AppointmentSchema>;
+export type SystemConfig = z.infer<typeof systemConfigSchema>;

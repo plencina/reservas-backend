@@ -4,11 +4,12 @@ import { connectDB } from '../db';
 import { Staff, Appointment, Config, Error } from '../models';
 import { authMiddleware } from '../auth';
 import { decryptAppointment } from '../encryption';
-import { type Appointment as InterfaceAppointment, Schedule } from '../types'
+import { type Appointment as InterfaceAppointment, Schedule, SystemConfig } from '../types'
 import {
     calculateEndTime, hasOverlap,
     sortAppointments, getTimestampFromAppointment, getStaffAvailableSlots
 } from '../utils';
+import { systemConfigSchema } from '../validations'
 
 const staff = new Hono();
 
@@ -73,24 +74,6 @@ staff.get('/availability', async (c) => {
 // ========== Rutas protegidas ==========
 staff.use('*', authMiddleware);
 
-staff.post('/config', async (c) => {
-    try {
-        await connectDB()
-        const { systemStatus, timezone, defaultSchedule } = await c.req.json()
-        if (!systemStatus || !timezone || !defaultSchedule) {
-            return c.json({ error: 'Error validando los datos' }, 400)
-        }
-        console.log(systemStatus, timezone, defaultSchedule)
-
-        const count = await Config.countDocuments()
-        return c.json({ success: true, count })
-
-    } catch (e) {
-        return c.json({ error: 'error' }, 500)
-    }
-})
-
-
 // GET /api/staff
 staff.get('/', async (c) => {
     try {
@@ -117,6 +100,10 @@ staff.post('/', async (c) => {
 
         const hashedPassword = await bcrypt.hash(password, 10);
 
+        // !!! findById por el id de esta instancia, en lugar del indice 0 filtrar por id
+        const defaultSchedule: SystemConfig[] = await Config.find({}).lean()
+        const { startMorning, endMorning, startAfternoon, endAfternoon } = defaultSchedule[0]['defaultSchedule']
+
         const newStaff = await Staff.create({
             username,
             password: hashedPassword,
@@ -124,12 +111,12 @@ staff.post('/', async (c) => {
             role: role || 'empleado',
             servicesProvided: servicesProvided || [],
             defaultSchedule: {
-                monday: { startMorning: '08:00', endMorning: '13:00', startAfternoon: '17:00', endAfternoon: '21:00' },
-                tuesday: { startMorning: '08:00', endMorning: '13:00', startAfternoon: '17:00', endAfternoon: '21:00' },
-                wednesday: { startMorning: '08:00', endMorning: '13:00', startAfternoon: '17:00', endAfternoon: '21:00' },
-                thursday: { startMorning: '08:00', endMorning: '13:00', startAfternoon: '17:00', endAfternoon: '21:00' },
-                friday: { startMorning: '08:00', endMorning: '13:00', startAfternoon: '17:00', endAfternoon: '21:00' },
-                saturday: { startMorning: '08:00', endMorning: '13:00', startAfternoon: '', endAfternoon: '' },
+                monday: { startMorning, endMorning, startAfternoon, endAfternoon },
+                tuesday: { startMorning, endMorning, startAfternoon, endAfternoon },
+                wednesday: { startMorning, endMorning, startAfternoon, endAfternoon },
+                thursday: { startMorning, endMorning, startAfternoon, endAfternoon },
+                friday: { startMorning, endMorning, startAfternoon, endAfternoon },
+                saturday: { startMorning, endMorning, startAfternoon, endAfternoon },
                 sunday: { startMorning: '', endMorning: '', startAfternoon: '', endAfternoon: '' },
             },
         });
@@ -148,6 +135,41 @@ staff.post('/', async (c) => {
         return c.json({ message: 'Error al crear staff' }, 500);
     }
 });
+
+staff.get('/config', async (c) => {
+    try {
+        const clientId = c.req.header()['x-client-id']
+        console.log('client id: ', clientId)
+        await connectDB()
+        const configurationObject = await Config.find({}).lean()
+        if (!configurationObject.length) return c.json({ error: 'Sin objeto de configuración' }, 500)
+        return c.json(configurationObject[0])
+    } catch (e) {
+        return c.json({ error: 'Error en el servidor' }, 500)
+    }
+})
+
+staff.put('/config', async (c) => {
+    try {
+        await connectDB()
+        const clientId = c.req.header()['x-client-id']
+        const rawData = await c.req.json()
+        const validatedData = systemConfigSchema.parse(rawData)
+
+        const configurationObject = await Config.findOneAndUpdate(
+            { clientId },
+            { ...validatedData, clientId },
+            { new: true, upsert: true, runValidators: true, lean: true }
+        );
+        return c.json(configurationObject)
+
+    } catch (error: any) {
+        if (error.name === 'ZodError') {
+            return c.json({ error: 'Error de validación', details: error.errors }, 400);
+        }
+        return c.json({ error: 'Error al actualizar la configuración' }, 500);
+    }
+})
 
 // PUT /api/staff/:id
 staff.put('/:id', async (c) => {

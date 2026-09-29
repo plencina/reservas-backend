@@ -18,10 +18,16 @@ app.use(
     cors({
         //origin: env.FRONTEND_URL,
         origin: (origin) => origin,
-        allowHeaders: ['Content-Type', 'Authorization'],
+        allowHeaders: ['Content-Type', 'Authorization', 'X-Client-ID'],
         allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     })
 );
+
+app.use('*', async (c, next) => {
+    const clientId = c.req.header()['x-client-id']
+    if (!clientId) return c.json({ error: 'Error obteniendo el identificador de cliente' }, 400)
+    await next()
+})
 
 app.get('/', (c) => c.json({ status: 'ok', service: 'The Salon API' }));
 

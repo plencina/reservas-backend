@@ -65,3 +65,17 @@ export interface Schedule {
     startAfternoon: string;
     endAfternoon: string;
 }
+
+export interface SystemConfig {
+    // Configuración general del sistema
+    systemStatus: string[];
+    timezone: string;
+    // Horarios y reglas de turnos
+    defaultSchedule: {
+        workingDays: number[]; // 1: Lunes, 5: Viernes
+        startMorning: string;
+        endMorning: string;
+        startAfternoon: string;
+        endAfternoon: string;
+    }
+}

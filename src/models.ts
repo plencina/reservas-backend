@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 
 const ServiceSchema = new mongoose.Schema(
     {
+        clientId: { type: String, required: true, trim: true },
         name: { type: String, required: true, trim: true },
         description: String,
         price: { type: Number, required: true, min: 0 },
@@ -12,6 +13,7 @@ const ServiceSchema = new mongoose.Schema(
 
 const StaffSchema = new mongoose.Schema(
     {
+        clientId: { type: String, required: true, trim: true },
         username: { type: String, required: true, unique: true, trim: true },
         password: { type: String, required: true, select: false },
         name: { type: String, required: true, trim: true },
@@ -37,6 +39,7 @@ const StaffSchema = new mongoose.Schema(
 
 const AppointmentSchema = new mongoose.Schema(
     {
+        clientId: { type: String, required: true, trim: true },
         serviceId: String,
         serviceName: String,
         staffId: { type: mongoose.Schema.Types.ObjectId, ref: 'Staff', required: true },
@@ -62,10 +65,9 @@ const AppointmentSchema = new mongoose.Schema(
 
 const ConfigSchema = new mongoose.Schema(
     {
-        // Configuración general del sistema
+        clientId: { type: String, required: true, trim: true },
         systemStatus: { type: String, enum: ['active', 'maintenance'], default: 'active' },
         timezone: { type: String, default: 'America/Argentina/Buenos_Aires' },
-        // Horarios y reglas de turnos
         defaultSchedule: {
             workingDays: { type: [Number], default: [1, 2, 3, 4, 5] }, // 1: Lunes, 5: Viernes
             startMorning: { type: String, default: "08:00" },
@@ -79,9 +81,11 @@ const ConfigSchema = new mongoose.Schema(
 
 // Logs de errores 
 const errorSchema = new mongoose.Schema({
+    clientId: { type: String, required: true, trim: true },
     route: String,
     method: String,
     message: String,
+    stringify: String,
     timestamp: { type: Date, default: Date.now },
 }, { timestamps: true })
 

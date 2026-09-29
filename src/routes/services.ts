@@ -9,6 +9,8 @@ const services = new Hono();
 // GET /api/services  → público
 services.get('/', async (c) => {
     try {
+        /// hk
+        const clientId = c.req.header()['X-Client-ID']
         await connectDB();
         const list = await Service.find().lean();
         return c.json(list);
@@ -31,6 +33,7 @@ services.post('/', authMiddleware, async (c) => {
         const validatedData = ServiceSchema.parse(data);
         const newService = await Service.create(validatedData);
         return c.json(newService, 201);
+
     } catch (error: any) {
         if (error.name === 'ZodError') {
             return c.json({ error: 'Error de validación', details: error.errors }, 400);
@@ -66,7 +69,6 @@ services.delete('/:id', authMiddleware, async (c) => {
         const id = c.req.param('id');
         const deleted = await Service.findByIdAndDelete(id);
         if (!deleted) return c.json({ error: 'Servicio no encontrado' }, 404);
-
         return c.json({ success: true });
     } catch (error) {
         return c.json({ error: 'Error al eliminar' }, 500);
