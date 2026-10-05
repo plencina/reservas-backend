@@ -3,19 +3,21 @@ import bcrypt from 'bcryptjs';
 import { connectDB } from '../db';
 import { Staff } from '../models';
 import { createToken } from '../auth';
+import { Env } from '../types'
 
-const auth = new Hono();
+const auth = new Hono<Env>();
 
 auth.post('/login', async (c) => {
     try {
         await connectDB();
+        const clientId = c.get('clientId')
         const { username, password } = await c.req.json();
 
         if (!username || !password) {
             return c.json({ success: false, message: 'Usuario y contraseña son requeridos' }, 400);
         }
 
-        const staff = await Staff.findOne({ username }).select('+password');
+        const staff = await Staff.findOne({ username, clientId }).select('+password');
         if (!staff) {
             return c.json({ success: false, message: 'Usuario o contraseña incorrectos' }, 401);
         }

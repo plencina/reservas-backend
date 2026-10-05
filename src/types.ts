@@ -79,3 +79,10 @@ export interface SystemConfig {
         endAfternoon: string;
     }
 }
+
+export type Env = {
+    Variables: {
+        staff: { id: string; email: string; role: string },
+        clientId: string
+    }
+}

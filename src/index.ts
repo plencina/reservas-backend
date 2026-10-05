@@ -4,13 +4,15 @@ import { cors } from 'hono/cors';
 import { logger } from 'hono/logger';
 import { connectDB } from './db';
 import { env } from './env';
+import { Env } from './types'
 
 import authRoutes from './routes/auth';
 import appointmentsRoutes from './routes/appointments';
 import servicesRoutes from './routes/services';
 import staffRoutes from './routes/staff';
+import ConfigRoutes from './routes/config'
 
-const app = new Hono();
+const app = new Hono<Env>();
 
 app.use('*', logger());
 app.use(
@@ -26,6 +28,7 @@ app.use(
 app.use('*', async (c, next) => {
     const clientId = c.req.header()['x-client-id']
     if (!clientId) return c.json({ error: 'Error obteniendo el identificador de cliente' }, 400)
+    c.set('clientId', clientId)
     await next()
 })
 
@@ -35,6 +38,7 @@ app.route('/api/auth', authRoutes);
 app.route('/api/appointments', appointmentsRoutes);
 app.route('/api/services', servicesRoutes);
 app.route('/api/staff', staffRoutes);
+app.route('api/config', ConfigRoutes)
 
 async function start() {
     await connectDB();

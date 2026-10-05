@@ -5,12 +5,14 @@ import { AppointmentSchema } from '../validations';
 import { calculateEndTime, hasOverlap } from '../utils';
 import { encryptClientData, decryptAppointment } from '../encryption';
 import { authMiddleware, StaffToken } from '../auth';
+import { Env } from '../types'
 
-const appointments = new Hono();
+const appointments = new Hono<Env>();
 
 // POST /api/appointments  → crear turno (público)
 appointments.post('/', async (c) => {
     try {
+        const clientId = c.get('clientId')
         await connectDB();
         const rawData = await c.req.json();
         const validatedData = AppointmentSchema.parse(rawData);
@@ -45,6 +47,7 @@ appointments.post('/', async (c) => {
         }
 
         const newAppointment = await Appointment.create({
+            clientId,
             ...validatedData,
             clientName,
             clientPhone,
@@ -80,6 +83,8 @@ appointments.get('/:id', async (c) => {
 });
 
 // PATCH /api/appointments/:id  → cambiar estado (cliente o staff)
+// !!! hk cambiar estado cliente es mala idea
+
 appointments.patch('/:id', async (c) => {
     try {
         await connectDB();
@@ -110,7 +115,7 @@ appointments.patch('/:id', async (c) => {
 
         const updated = await Appointment.findByIdAndUpdate(
             id,
-            { status: isStaff ? status : 'canceled', by },
+            { status: isStaff ? status : 'canceled', by: status == 'pending' ? false : by },
             { new: true }
         );
 

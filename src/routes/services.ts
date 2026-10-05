@@ -3,16 +3,16 @@ import { connectDB } from '../db';
 import { Service } from '../models';
 import { ServiceSchema } from '../validations';
 import { authMiddleware } from '../auth';
+import { Env } from '../types'
 
-const services = new Hono();
+const services = new Hono<Env>();
 
 // GET /api/services  → público
 services.get('/', async (c) => {
     try {
-        /// hk
-        const clientId = c.req.header()['X-Client-ID']
+        const clientId = c.get('clientId')
         await connectDB();
-        const list = await Service.find().lean();
+        const list = await Service.find({ clientId }).lean();
         return c.json(list);
     } catch (error) {
         console.error('Error GET services:', error);
@@ -23,6 +23,7 @@ services.get('/', async (c) => {
 // POST /api/services  → solo admin
 services.post('/', authMiddleware, async (c) => {
     try {
+        const clientId = c.get('clientId');
         const staff = c.get('staff');
         if (staff.role !== 'admin') {
             return c.json({ error: 'Solo administradores pueden crear servicios' }, 403);
@@ -31,7 +32,7 @@ services.post('/', authMiddleware, async (c) => {
         await connectDB();
         const data = await c.req.json();
         const validatedData = ServiceSchema.parse(data);
-        const newService = await Service.create(validatedData);
+        const newService = await Service.create({ ...validatedData, clientId });
         return c.json(newService, 201);
 
     } catch (error: any) {

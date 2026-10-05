@@ -4,17 +4,16 @@ import { connectDB } from '../db';
 import { Staff, Appointment, Config, Error } from '../models';
 import { authMiddleware } from '../auth';
 import { decryptAppointment } from '../encryption';
-import { type Appointment as InterfaceAppointment, Schedule, SystemConfig } from '../types'
+import { type Appointment as InterfaceAppointment, Schedule, SystemConfig, Env } from '../types'
 import {
     calculateEndTime, hasOverlap,
     sortAppointments, getTimestampFromAppointment, getStaffAvailableSlots
 } from '../utils';
-import { systemConfigSchema } from '../validations'
 
-const staff = new Hono();
-
+const staff = new Hono<Env>();
 staff.get('/availability', async (c) => {
     try {
+        const clientId = c.get('clientId')
         await connectDB();
         const date = c.req.query('date');
         const durationStr = c.req.query('duration');
@@ -27,8 +26,8 @@ staff.get('/availability', async (c) => {
         const duration = parseInt(durationStr);
 
         const [employees, existingAppointments] = await Promise.all([
-            Staff.find().populate('servicesProvided').lean(),
-            Appointment.find({ date, status: { $nin: ['canceled', 'expired'] } }).lean(),
+            Staff.find({ clientId }).populate('servicesProvided').lean(),
+            Appointment.find({ clientId, date, status: { $nin: ['canceled', 'expired'] } }).lean(),
         ]);
 
         const availableStaff = [];
@@ -69,16 +68,15 @@ staff.get('/availability', async (c) => {
     }
 });
 
-
-
 // ========== Rutas protegidas ==========
 staff.use('*', authMiddleware);
 
 // GET /api/staff
 staff.get('/', async (c) => {
     try {
+        const clientId = c.get('clientId')
         await connectDB();
-        const list = await Staff.find().select('-password').populate('servicesProvided').lean();
+        const list = await Staff.find({ clientId }).select('-password').populate('servicesProvided').lean();
         return c.json(list);
     } catch (error) {
         return c.json({ error: 'Error al obtener staff' }, 500);
@@ -88,6 +86,7 @@ staff.get('/', async (c) => {
 // POST /api/staff
 staff.post('/', async (c) => {
     try {
+        const clientId = c.get('clientId')
         await connectDB();
         const { username, password, name, role, servicesProvided } = await c.req.json();
 
@@ -100,11 +99,13 @@ staff.post('/', async (c) => {
 
         const hashedPassword = await bcrypt.hash(password, 10);
 
-        // !!! findById por el id de esta instancia, en lugar del indice 0 filtrar por id
-        const defaultSchedule: SystemConfig[] = await Config.find({}).lean()
-        const { startMorning, endMorning, startAfternoon, endAfternoon } = defaultSchedule[0]['defaultSchedule']
+        const defaultSchedule: SystemConfig = await Config.findOne({ clientId }).lean()
+
+        const baseSchedule = { startMorning: '08:00', endMorning: '12:00', startAfternoon: '17:00', endAfternoon: '21:00' }
+        const { startMorning, endMorning, startAfternoon, endAfternoon } = defaultSchedule ? defaultSchedule['defaultSchedule'] : baseSchedule
 
         const newStaff = await Staff.create({
+            clientId,
             username,
             password: hashedPassword,
             name,
@@ -118,7 +119,7 @@ staff.post('/', async (c) => {
                 friday: { startMorning, endMorning, startAfternoon, endAfternoon },
                 saturday: { startMorning, endMorning, startAfternoon, endAfternoon },
                 sunday: { startMorning: '', endMorning: '', startAfternoon: '', endAfternoon: '' },
-            },
+            }
         });
 
         return c.json({
@@ -135,41 +136,6 @@ staff.post('/', async (c) => {
         return c.json({ message: 'Error al crear staff' }, 500);
     }
 });
-
-staff.get('/config', async (c) => {
-    try {
-        const clientId = c.req.header()['x-client-id']
-        console.log('client id: ', clientId)
-        await connectDB()
-        const configurationObject = await Config.find({}).lean()
-        if (!configurationObject.length) return c.json({ error: 'Sin objeto de configuración' }, 500)
-        return c.json(configurationObject[0])
-    } catch (e) {
-        return c.json({ error: 'Error en el servidor' }, 500)
-    }
-})
-
-staff.put('/config', async (c) => {
-    try {
-        await connectDB()
-        const clientId = c.req.header()['x-client-id']
-        const rawData = await c.req.json()
-        const validatedData = systemConfigSchema.parse(rawData)
-
-        const configurationObject = await Config.findOneAndUpdate(
-            { clientId },
-            { ...validatedData, clientId },
-            { new: true, upsert: true, runValidators: true, lean: true }
-        );
-        return c.json(configurationObject)
-
-    } catch (error: any) {
-        if (error.name === 'ZodError') {
-            return c.json({ error: 'Error de validación', details: error.errors }, 400);
-        }
-        return c.json({ error: 'Error al actualizar la configuración' }, 500);
-    }
-})
 
 // PUT /api/staff/:id
 staff.put('/:id', async (c) => {
@@ -212,9 +178,11 @@ staff.delete('/:id', async (c) => {
     }
 });
 
+
 // GET /api/staff/:id/schedule
 staff.get('/:id/schedule', async (c) => {
     try {
+        const clientId = c.get('clientId')
         const currentStaff = c.get('staff');
         const id = c.req.param('id');
 
@@ -223,9 +191,15 @@ staff.get('/:id/schedule', async (c) => {
         }
 
         await connectDB();
-        const staffMember = await Staff.findById(id).select('defaultSchedule');
-        return c.json(staffMember || {});
+        const byDefault = await Config.findOne({ clientId }).select('defaultSchedule').lean();
+        const staffMember = await Staff.findById(id).select('defaultSchedule').lean();
+
+        return c.json({
+            staffMember: staffMember.defaultSchedule || false,
+            byDefault: byDefault.defaultSchedule || false
+        });
     } catch (error) {
+        console.log(error)
         return c.json({ error: 'Error al obtener horario' }, 500);
     }
 });
@@ -250,13 +224,15 @@ staff.put('/:id/schedule', async (c) => {
 });
 
 // GET /api/staff/appointments  (lista paginada para el panel)
+// !!!hk buscar info de que manera se puede obtener Date.now de un lugar con la zona horaria de config
 staff.get('/appointments', async (c) => {
     const now = Date.now()
     try {
+        const clientId = c.get('clientId')
         await connectDB();
         const requestNumber = Number(c.req.query('requestNumber') || 0);
 
-        const documents: InterfaceAppointment[] = await Appointment.find()
+        const documents: InterfaceAppointment[] = await Appointment.find({ clientId })
             .sort({ createdAt: -1 })
             .skip(requestNumber * 10)
             .limit(10)
@@ -286,6 +262,7 @@ staff.get('/appointments', async (c) => {
 
         const readable = inOrder.map(decryptAppointment);
         return c.json(readable);
+
     } catch (error) {
         console.error(error);
         return c.json({ error: 'Error en el servidor' }, 500);

@@ -4,6 +4,19 @@ import { env } from './env';
 
 const secretKey = new TextEncoder().encode(env.JWT_SECRET);
 
+
+// hk esto se automatiza en el primer connectDB
+// agregar default servicios, usuarios, turnos
+
+export function firstAdmin({ username, password }: { username: string, password: string }) {
+    if (username === env.ADMINUSER && password === env.ADMINPASSWORD) return {
+        username,
+        password,
+
+    }
+    return false
+}
+
 export interface StaffToken {
     id: string;
     username: string;
