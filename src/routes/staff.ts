@@ -11,6 +11,7 @@ import {
 } from '../utils';
 
 const staff = new Hono<Env>();
+
 staff.get('/availability', async (c) => {
     try {
         const clientId = c.get('clientId')
@@ -24,25 +25,20 @@ staff.get('/availability', async (c) => {
         }
 
         const duration = parseInt(durationStr);
-
         const [employees, existingAppointments] = await Promise.all([
             Staff.find({ clientId }).populate('servicesProvided').lean(),
             Appointment.find({ clientId, date, status: { $nin: ['canceled', 'expired'] } }).lean(),
         ]);
-
         const availableStaff = [];
 
         for (const s of employees) {
             const canDoService = s.servicesProvided?.some((svc: Schedule) => svc._id.toString() === serviceId);
             if (!canDoService) continue;
-
             const theoreticalSlots = getStaffAvailableSlots(s, date, duration);
             if (theoreticalSlots.length === 0) continue;
-
             const staffAppointments = existingAppointments.filter(
                 (a) => a.staffId.toString() === s._id.toString()
             );
-
             const realSlots = theoreticalSlots.filter((slot) => {
                 const slotEnd = calculateEndTime(slot, duration || 45);
                 return !staffAppointments.some((app) => {
@@ -60,7 +56,6 @@ staff.get('/availability', async (c) => {
                 });
             }
         }
-
         return c.json(availableStaff);
     } catch (error) {
         console.error('Availability error:', error);
@@ -224,7 +219,7 @@ staff.put('/:id/schedule', async (c) => {
 });
 
 // GET /api/staff/appointments  (lista paginada para el panel)
-// !!!hk buscar info de que manera se puede obtener Date.now de un lugar con la zona horaria de config
+
 staff.get('/appointments', async (c) => {
     const now = Date.now()
     try {

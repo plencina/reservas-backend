@@ -1,6 +1,5 @@
-import { format, getDay } from 'date-fns';
+import { format } from 'date-fns';
 import { Staff } from './types';
-import { Appointment } from './models'; // solo para tipado si querés
 
 export function calculateEndTime(startTime: string, duration: number): string {
     const [hours, minutes] = startTime.split(':').map(Number);
@@ -10,7 +9,6 @@ export function calculateEndTime(startTime: string, duration: number): string {
 }
 
 export function hasOverlap(start1: string, end1: string, start2: string, end2: string): boolean {
-    console.log(start1, end1, start2, end2)
     return start1 < end2 && end1 > start2;
 }
 
@@ -22,7 +20,13 @@ export function sortAppointments(appointments: any[]) {
 
 export const getTimestampFromAppointment = (element: any): number => {
     const [hh, mm] = element.startTime.split(':').map(Number);
-    return new Date(element.date).setHours(hh, mm, 0, 0);
+    const [y, m, d] = element.date.split('-')
+    const date = new Date()
+    date.setFullYear(y)
+    date.setMonth(m)
+    date.setDate(d)
+    date.setHours(hh, mm, 0, 0);
+    return date.getTime()
 };
 
 // Helpers (los mismos que tenías)
@@ -44,12 +48,15 @@ export function getStaffAvailableSlots(staff: Staff, date: string, duration: num
 export function generateSlotsInRange(start: string, end: string, duration: number): string[] {
     const slots: string[] = [];
     let current = start;
-    while (current < end) {
-        const slotEnd = calculateEndTime(current, duration);
-        if (slotEnd <= end) slots.push(current);
+    const [startHours, startMinutes] = start.split(':').map(Number)
+    const [endHours, endMinutes] = end.split(':').map(Number)
+    const max = Math.floor(((endHours * 60 + endMinutes) - (startHours * 60 + startMinutes)) / duration)
+    for (let i = 0; i < max; i++) {
+        const slotEnd = calculateEndTime(current, duration)
+        slots.push(current);
         current = slotEnd;
     }
-    return slots;
+    return slots
 }
 
 export const formatDisplay = (dateStr: string, type: 'short' | 'long' = 'short') => {
@@ -60,3 +67,16 @@ export const formatDisplay = (dateStr: string, type: 'short' | 'long' = 'short')
         month: type,
     });
 };
+
+/*
+generateSlotsInRange : reemplazado bucle while
+    while (current < end) {
+        const [currentHours, currentMinutes] = current.split(':').map(Number)
+        const timeRemaining = (24 * 60) - (currentHours * 60 + currentMinutes)
+        if (timeRemaining < duration) break
+        const slotEnd = calculateEndTime(current, duration);
+        if (slotEnd <= end) slots.push(current);
+        current = slotEnd;
+    }
+    return slots;
+*/

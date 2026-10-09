@@ -33,7 +33,7 @@ appointments.post('/', async (c) => {
         const existing = await Appointment.find({
             staffId,
             date,
-            status: { $ne: 'canceled' },
+            status: { $nin: ['canceled', 'expired'] },
         }).lean();
 
         for (const app of existing) {
@@ -113,13 +113,13 @@ appointments.patch('/:id', async (c) => {
             }
         }
 
-        const updated = await Appointment.findByIdAndUpdate(
+        await Appointment.findByIdAndUpdate(
             id,
             { status: isStaff ? status : 'canceled', by: status == 'pending' ? false : by },
             { new: true }
         );
 
-        return c.json(updated);
+        return c.json({ success: true });
     } catch (error: any) {
         console.error('Error PATCH appointment:', error);
         return c.json({ error: 'Error al actualizar' }, 500);

@@ -32,13 +32,13 @@ app.use('*', async (c, next) => {
     await next()
 })
 
-app.get('/', (c) => c.json({ status: 'ok', service: 'The Salon API' }));
+app.get('/', (c) => c.json({ status: 'ok', service: 'The Salon API', time: Date.now() }));
 
 app.route('/api/auth', authRoutes);
 app.route('/api/appointments', appointmentsRoutes);
 app.route('/api/services', servicesRoutes);
 app.route('/api/staff', staffRoutes);
-app.route('api/config', ConfigRoutes)
+app.route('/api/config', ConfigRoutes)
 
 async function start() {
     await connectDB();
