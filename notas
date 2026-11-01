@@ -1,8 +1,36 @@
 investigar que es logger de hono/logger en index
 cors usa origin: ENV_FRONTENDURL, esta variable de entorno es necesario definir en index
 port: env.PORT (seguro es automático) en index
-alguna ruta puede incluir cookies por la estructura antigua
+alguna ruta puede incluir cookies por la estructura anterior
 
-
-volver para atras el ultimo tema de git q subio node_modules
 subir algo y ver de que horario tienen los Date.now
+
+https://gemini.google.com/app/bfeafa11a6d6c42b?hl=es_419
+
+
+services cantidad
+staff appointments todos
+(una cagada por endpoint no encontre nada)
+
+
+minimo tres graficos para el impacto visual
+
+estadística de documentos con opciones de filtro tipo
+por semana
+por mes
+por tipo de servicio
+por tipo de resultado
+
+numero entero documentos totales
+numero entero terminados correcto
+numero entero cancelados
+
+numero entero servicios
+numero entro cantidad de reservas por servicio
+
+numero entero horas laborales
+
+numero entero equipo laboral
+numero entero dias laborales (graficando cuales)
+
+limpiar estados de todos los componentes cuando se desmontan

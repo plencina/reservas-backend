@@ -11,6 +11,7 @@ import appointmentsRoutes from './routes/appointments';
 import servicesRoutes from './routes/services';
 import staffRoutes from './routes/staff';
 import ConfigRoutes from './routes/config'
+import ServiceStats from './routes/stats'
 
 const app = new Hono<Env>();
 
@@ -39,6 +40,7 @@ app.route('/api/appointments', appointmentsRoutes);
 app.route('/api/services', servicesRoutes);
 app.route('/api/staff', staffRoutes);
 app.route('/api/config', ConfigRoutes)
+app.route('/api/servicestats', ServiceStats)
 
 async function start() {
     await connectDB();
