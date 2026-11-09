@@ -23,9 +23,10 @@ export const getTimestampFromAppointment = (element: any): number => {
     const [y, m, d] = element.date.split('-')
     const date = new Date()
     date.setFullYear(y)
-    date.setMonth(m)
+    date.setMonth(m - 1)
     date.setDate(d)
     date.setHours(hh, mm, 0, 0);
+    console.log(element.date)
     return date.getTime()
 };
 

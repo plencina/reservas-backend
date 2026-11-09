@@ -4,7 +4,6 @@ import { env } from './env';
 
 const secretKey = new TextEncoder().encode(env.JWT_SECRET);
 
-
 // hk esto se automatiza en el primer connectDB
 // agregar default servicios, usuarios, turnos
 
