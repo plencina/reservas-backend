@@ -264,4 +264,4 @@ staff.get('/appointments', async (c) => {
     }
 });
 
-export default staff;
+export default staff;   

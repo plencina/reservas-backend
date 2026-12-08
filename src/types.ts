@@ -68,7 +68,7 @@ export interface Schedule {
 
 export interface SystemConfig {
     // Configuración general del sistema
-    systemStatus: string[];
+    systemStatus: string;
     timezone: string;
     // Horarios y reglas de turnos
     defaultSchedule: {

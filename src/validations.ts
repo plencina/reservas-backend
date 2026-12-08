@@ -21,7 +21,7 @@ export const AppointmentSchema = z.object({
 
 export const systemConfigSchema = z.object({
     // Configuración general del sistema
-    systemStatus: z.enum(['active', 'maintenance']).default('active'),
+    systemStatus: z.enum(['inactive', 'active', 'maintenance']).default('active'),
     timezone: z.string().default('America/Argentina/Buenos_Aires'),
 
     // Horarios y reglas de turnos

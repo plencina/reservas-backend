@@ -66,7 +66,7 @@ const AppointmentSchema = new mongoose.Schema(
 const ConfigSchema = new mongoose.Schema(
     {
         clientId: { type: String, required: true, trim: true },
-        systemStatus: { type: String, enum: ['active', 'maintenance'], default: 'active' },
+        systemStatus: { type: String, enum: ['inactive', 'active', 'maintenance'], default: 'active' },
         timezone: { type: String, default: 'America/Argentina/Buenos_Aires' },
         defaultSchedule: {
             workingDays: { type: [Number], default: [1, 2, 3, 4, 5] }, // 1: Lunes, 5: Viernes
